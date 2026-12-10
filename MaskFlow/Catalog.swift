@@ -52,15 +52,47 @@ enum Catalog {
 
 enum CoverImages {
     private static let cache = NSCache<NSString, UIImage>()
+    private static var bodyColors: [String: Color] = [:]
 
+    /// 产品图先缩到长边约 720 像素再缓存：原图上千像素，滑动时整张解码会卡
     static func image(for mask: Mask) -> UIImage? {
         let key = mask.id as NSString
         if let hit = cache.object(forKey: key) { return hit }
         guard let url = Bundle.main.url(forResource: mask.slug, withExtension: "webp",
                                         subdirectory: "Covers/\(mask.brandID)"),
-              let img = UIImage(contentsOfFile: url.path) else { return nil }
+              let full = UIImage(contentsOfFile: url.path) else { return nil }
+        let longest = max(full.size.width, full.size.height)
+        let k = min(1, 720 / max(longest, 1))
+        let target = CGSize(width: (full.size.width * k).rounded(), height: (full.size.height * k).rounded())
+        let img = full.preparingThumbnail(of: target) ?? full
         cache.setObject(img, forKey: key)
         return img
+    }
+
+    /// 产品图四个角的平均色：卡包的包身就用这个颜色，和图片的底色接上，看不出图片边框
+    static func bodyColor(for mask: Mask) -> Color {
+        if let c = bodyColors[mask.id] { return c }
+        var c = Color.white
+        if let cg = image(for: mask)?.cgImage {
+            let w = cg.width, h = cg.height
+            var px = [UInt8](repeating: 0, count: w * h * 4)
+            if let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                   space: CGColorSpaceCreateDeviceRGB(),
+                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+                ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+                var r = 0, g = 0, b = 0, n = 0
+                for (x, y) in [(2, 2), (w - 3, 2), (2, h - 3), (w - 3, h - 3)] where x >= 0 && y >= 0 {
+                    let i = (y * w + x) * 4
+                    r += Int(px[i]); g += Int(px[i + 1]); b += Int(px[i + 2]); n += 1
+                }
+                if n > 0 {
+                    c = Color(.sRGB, red: Double(r) / Double(n * 255), green: Double(g) / Double(n * 255),
+                              blue: Double(b) / Double(n * 255), opacity: 1)
+                }
+            }
+        }
+        bodyColors[mask.id] = c
+        return c
     }
 
     static func logo(for brandID: String) -> UIImage? {
@@ -70,6 +102,23 @@ enum CoverImages {
                                         subdirectory: "Covers/\(brandID)"),
               let img = UIImage(contentsOfFile: url.path) else { return nil }
         cache.setObject(img, forKey: key)
+        return img
+    }
+}
+
+/// 封面整张先画成一张图再放进封面流：滑动时每帧只是在挪图片，不再重画渐变、阴影和文字
+@MainActor
+enum RenderedCovers {
+    private static let cache = NSCache<NSString, UIImage>()
+
+    static func image<V: View>(key: String, size: CGSize, @ViewBuilder content: () -> V) -> UIImage? {
+        let k = "\(key)@\(Int(size.width))x\(Int(size.height))" as NSString
+        if let hit = cache.object(forKey: k) { return hit }
+        let renderer = ImageRenderer(content: content().frame(width: size.width, height: size.height))
+        renderer.scale = UITraitCollection.current.displayScale > 0 ? UITraitCollection.current.displayScale : 3
+        renderer.isOpaque = false
+        guard let img = renderer.uiImage else { return nil }
+        cache.setObject(img, forKey: k)
         return img
     }
 }
