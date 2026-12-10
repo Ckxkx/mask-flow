@@ -37,10 +37,11 @@ struct ShelfView: View {
     var body: some View {
         NavigationStack(path: $path) {
             GeometryReader { geo in
-                // 尺寸沿用参考站：横屏按高度，竖屏按宽度
-                let landscape = geo.size.width > geo.size.height
-                let size = landscape ? min(max((geo.size.height * 0.64).rounded(), 220), 440)
-                                     : min(max((geo.size.width * 0.78).rounded(), 240), 360)
+                // 竖着拿也是左右排的唱片架（用户觉得横排顺手好看）
+                let isWide = geo.size.width > geo.size.height
+                let landscape = true
+                let size = isWide ? min(max((geo.size.height * 0.64).rounded(), 220), 440)
+                                  : min(max((geo.size.width * 0.62).rounded(), 200), 320)
                 let depth = (min(max(size * 0.036, 12), 16) / 2).rounded() * 2
                 ShelfFlow(items: brands, selection: $selected,
                           faceSize: CGSize(width: size, height: size), depth: depth,
@@ -146,26 +147,24 @@ struct BrandView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let landscape = geo.size.width > geo.size.height
-            // 卡包竖长，宽:高 = 0.72，比品牌盒薄
-            let ph = landscape ? min(max((geo.size.height * 0.66).rounded(), 220), 420)
-                               : min(max((geo.size.width * 0.66).rounded(), 200), 320) / 0.72
-            let pw = ph * 0.72
-            let depth: CGFloat = 8
+            // 单款也做成和品牌一样的方盒子，左右排
+            let isWide = geo.size.width > geo.size.height
+            let size = isWide ? min(max((geo.size.height * 0.64).rounded(), 220), 440)
+                              : min(max((geo.size.width * 0.62).rounded(), 200), 320)
+            let depth = (min(max(size * 0.036, 12), 16) / 2).rounded() * 2
             ShelfFlow(items: brand.products, selection: $selected,
-                      faceSize: CGSize(width: pw, height: ph), depth: depth,
-                      landscape: landscape) { m in
+                      faceSize: CGSize(width: size, height: size), depth: depth,
+                      landscape: true) { m in
                 path.append(.mask(m.id))
             } front: { m in
-                RenderedCovers.image(key: "pack/" + m.id, size: CGSize(width: pw, height: ph)) {
-                    PackCover(mask: m, width: pw, height: ph)
+                RenderedCovers.image(key: "maskbox/" + m.id, size: CGSize(width: size, height: size)) {
+                    MaskBoxCover(mask: m, brand: brand, size: size)
                 }
             } spine: { m in
-                let sz = landscape ? CGSize(width: depth, height: ph) : CGSize(width: pw, height: depth)
-                return RenderedCovers.image(key: "packspine/" + m.id, size: sz) {
-                    SpineLabel(title: m.cn, note: m.effect, tail: "",
-                               color: CoverImages.bodyColor(for: m), length: landscape ? ph : pw,
-                               thickness: depth, vertical: landscape)
+                RenderedCovers.image(key: "maskspine/" + m.id, size: CGSize(width: depth, height: size)) {
+                    SpineLabel(title: m.cn, note: m.effect,
+                               tail: "\(String(format: "%02d", (brand.products.firstIndex(of: m) ?? 0) + 1))",
+                               color: brand.bandColor, length: size, thickness: depth, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -548,5 +547,66 @@ struct SpineLabel: View {
         } else {
             row
         }
+    }
+}
+
+/// 单款的盒子封面：和品牌盒同一套——品牌色渐变、产品图居中浮起、左下名字
+struct MaskBoxCover: View {
+    let mask: Mask
+    let brand: Brand
+    var size: CGFloat
+
+    var body: some View {
+        let s = size
+        let c0 = brand.bandColor
+        let c1 = brand.tint.mixed(with: .white, 0.15)
+        let ink: Color = c0.luminance > 0.45 ? Color(hex: "#111111") : .white
+        ZStack(alignment: .topLeading) {
+            LinearGradient(colors: [c0, c0.mixed(with: .black, 0.35)],
+                           startPoint: UnitPoint(x: 0.33, y: 0), endPoint: UnitPoint(x: 0.67, y: 1))
+            RadialGradient(colors: [c1, c1.opacity(0)],
+                           center: UnitPoint(x: 0.7, y: 0.15), startRadius: 0, endRadius: s * 0.72)
+
+            Text(brand.en.isEmpty ? brand.cn : brand.en.uppercased())
+                .font(.system(size: s * 0.034, weight: .semibold))
+                .tracking(s * 0.008)
+                .lineLimit(1)
+                .foregroundStyle(ink.opacity(0.75))
+                .padding(.leading, s * 0.08)
+                .padding(.top, s * 0.06)
+
+            if let img = CoverImages.image(for: mask) {
+                Image(uiImage: img)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: s * 0.8, height: s * 0.58)
+                    .shadow(color: .black.opacity(0.35), radius: s * 0.045, y: s * 0.04)
+                    .position(x: s * 0.5, y: s * 0.4)
+            }
+
+            VStack(alignment: .leading, spacing: s * 0.02) {
+                Text(mask.cn)
+                    .font(.system(size: s * 0.075, weight: .semibold, design: .serif))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.5)
+                if !mask.effect.isEmpty {
+                    Text(mask.effect)
+                        .font(.system(size: s * 0.04, weight: .regular, design: .serif))
+                        .italic()
+                        .lineLimit(1)
+                        .opacity(0.85)
+                }
+            }
+            .foregroundStyle(ink)
+            .padding(.horizontal, s * 0.08)
+            .padding(.bottom, s * 0.07)
+            .frame(width: s, height: s, alignment: .bottomLeading)
+
+            Rectangle().strokeBorder(.white.opacity(0.08), lineWidth: 0.5)
+        }
+        .frame(width: s, height: s)
+        .clipped()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(mask.cn)
     }
 }

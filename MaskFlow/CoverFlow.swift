@@ -362,7 +362,11 @@ struct ShelfFlow<Item: Identifiable>: View where Item.ID: Hashable {
             if items.indices.contains(here) { onOpen(items[here]) }
             return
         }
+        // 点侧边的盒子：转到正中，顺势直接打开，不用再点第二下
         let k = off > 0 ? Int(ceil(off / slot)) : Int(floor(off / slot))
-        wheel.scroll(to: here + k)
+        let target = min(max(here + k, 0), items.count - 1)
+        wheel.scroll(to: target)
+        let item = items[target]
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { onOpen(item) }
     }
 }
