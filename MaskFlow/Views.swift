@@ -38,10 +38,9 @@ struct ShelfView: View {
         NavigationStack(path: $path) {
             GeometryReader { geo in
                 // 竖着拿也是左右排的唱片架（用户觉得横排顺手好看）
-                let isWide = geo.size.width > geo.size.height
+                // 横竖屏用同一个尺寸：转屏时不用重画封面，只是挪位置，过渡更顺
                 let landscape = true
-                let size = isWide ? min(max((geo.size.height * 0.64).rounded(), 220), 440)
-                                  : min(max((geo.size.width * 0.62).rounded(), 200), 320)
+                let size = ShelfMetrics.size
                 let depth = (min(max(size * 0.036, 12), 16) / 2).rounded() * 2
                 ShelfFlow(items: brands, selection: $selected,
                           faceSize: CGSize(width: size, height: size), depth: depth,
@@ -53,9 +52,9 @@ struct ShelfView: View {
                     }
                 } spine: { brand in
                     let sz = landscape ? CGSize(width: depth, height: size) : CGSize(width: size, height: depth)
-                    return RenderedCovers.image(key: "brandspine/" + brand.id, size: sz) {
+                    return RenderedCovers.image(key: "brandspine/\(brand.id)/\(store.stock(of: brand))", size: sz) {
                         SpineLabel(title: brand.cn, note: "\(brand.products.count) 款",
-                                   tail: "MF-\(String(format: "%03d", (brands.firstIndex(of: brand) ?? 0) + 1))",
+                                   tail: store.stock(of: brand) > 0 ? "存 \(store.stock(of: brand)) 片" : "",
                                    color: brand.bandColor, length: size, thickness: depth, vertical: landscape)
                     }
                 }
@@ -102,7 +101,6 @@ struct ShelfView: View {
             let st = store.stock(of: b)
             CaptionPill(lead: "\(b.products.count) 款", title: b.cn,
                         trail: st > 0 ? "库存 \(st) 片" : "还没有库存")
-                .animation(.snappy, value: selected)
         }
     }
 }
@@ -148,9 +146,7 @@ struct BrandView: View {
     var body: some View {
         GeometryReader { geo in
             // 单款也做成和品牌一样的方盒子，左右排
-            let isWide = geo.size.width > geo.size.height
-            let size = isWide ? min(max((geo.size.height * 0.64).rounded(), 220), 440)
-                              : min(max((geo.size.width * 0.62).rounded(), 200), 320)
+            let size = ShelfMetrics.size
             let depth = (min(max(size * 0.036, 12), 16) / 2).rounded() * 2
             ShelfFlow(items: brand.products, selection: $selected,
                       faceSize: CGSize(width: size, height: size), depth: depth,
@@ -161,9 +157,9 @@ struct BrandView: View {
                     MaskBoxCover(mask: m, brand: brand, size: size)
                 }
             } spine: { m in
-                RenderedCovers.image(key: "maskspine/" + m.id, size: CGSize(width: depth, height: size)) {
+                RenderedCovers.image(key: "maskspine/\(m.id)/\(store.record(m).stock)", size: CGSize(width: depth, height: size)) {
                     SpineLabel(title: m.cn, note: m.effect,
-                               tail: "\(String(format: "%02d", (brand.products.firstIndex(of: m) ?? 0) + 1))",
+                               tail: store.record(m).stock > 0 ? "存 \(store.record(m).stock) 片" : "",
                                color: brand.bandColor, length: size, thickness: depth, vertical: true)
                 }
             }
@@ -174,8 +170,7 @@ struct BrandView: View {
                     CaptionPill(lead: m.effect.isEmpty ? "\(m.pieces) 片/盒" : m.effect, title: m.cn,
                                 trail: r.stock > 0 ? "库存 \(r.stock) 片" : "敷过 \(r.uses) 次")
                         .padding(.bottom, 6)
-                    .animation(.snappy, value: selected)
-                }
+                    }
             }
         }
         .background(Color.black.ignoresSafeArea())
@@ -207,13 +202,26 @@ struct MaskDetailView: View {
         let r = store.record(mask)
         GeometryReader { geo in
             let landscape = geo.size.width > geo.size.height
-            let ph = landscape ? geo.size.height * 0.86 : min(geo.size.height * 0.42, geo.size.width * 0.62 / 0.72)
+            let bs = min(ShelfMetrics.size * 1.1, landscape ? geo.size.height * 0.8 : geo.size.width * 0.7)
+            let dep = (min(max(bs * 0.036, 12), 16) / 2).rounded() * 2
             let layout = landscape ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
             layout {
-                PackCover(mask: mask, width: ph * 0.72, height: ph)
-                    .shadow(color: (brand?.tint ?? .gray).opacity(0.4), radius: 28, y: 12)
-                    .padding(landscape ? .leading : .top, 24)
-                    .padding(.vertical, landscape ? 0 : 8)
+                StillBox(
+                    front: brand.map { b in
+                        RenderedCovers.image(key: "maskbox/" + mask.id, size: CGSize(width: bs, height: bs)) {
+                            MaskBoxCover(mask: mask, brand: b, size: bs)
+                        }
+                    } ?? nil,
+                    spine: brand.map { b in
+                        RenderedCovers.image(key: "maskspine/\(mask.id)/\(r.stock)", size: CGSize(width: dep, height: bs)) {
+                            SpineLabel(title: mask.cn, note: mask.effect,
+                                       tail: r.stock > 0 ? "存 \(r.stock) 片" : "",
+                                       color: b.bandColor, length: bs, thickness: dep, vertical: true)
+                        }
+                    } ?? nil,
+                    size: bs, depth: dep)
+                    .shadow(color: (brand?.tint ?? .gray).opacity(0.35), radius: 28, y: 14)
+                    .padding(landscape ? .leading : .top, 16)
                     .frame(maxHeight: landscape ? .infinity : nil)
                 infoPanel(r)
             }
@@ -608,5 +616,13 @@ struct MaskBoxCover: View {
         .clipped()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(mask.cn)
+    }
+}
+
+/// 唱片架上盒子的尺寸：按屏幕短边算，横竖屏一样大
+enum ShelfMetrics {
+    static var size: CGFloat {
+        let b = UIScreen.main.bounds
+        return min(max((min(b.width, b.height) * 0.6).rounded(), 200), 320)
     }
 }

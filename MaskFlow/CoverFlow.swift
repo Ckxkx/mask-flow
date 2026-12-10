@@ -358,15 +358,58 @@ struct ShelfFlow<Item: Identifiable>: View where Item.ID: Hashable {
         let crossHalf = (landscape ? faceSize.height : faceSize.width) / 2
         guard abs(cross) < crossHalf * 1.1 else { return }
         let here = wheel.index
-        if abs(off) < max(slot * 0.42, 26) {
-            if items.indices.contains(here) { onOpen(items[here]) }
-            return
+        // 点哪只就直接打开哪只，不先摆正；返回时它已经在正中
+        var target = here
+        if abs(off) >= max(slot * 0.42, 26) {
+            let k = off > 0 ? Int(ceil(off / slot)) : Int(floor(off / slot))
+            target = min(max(here + k, 0), items.count - 1)
         }
-        // 点侧边的盒子：转到正中，顺势直接打开，不用再点第二下
-        let k = off > 0 ? Int(ceil(off / slot)) : Int(floor(off / slot))
-        let target = min(max(here + k, 0), items.count - 1)
-        wheel.scroll(to: target)
-        let item = items[target]
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { onOpen(item) }
+        guard items.indices.contains(target) else { return }
+        onOpen(items[target])
+        if target != here {
+            let n = items.count
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                wheel.setup(count: n, index: target)
+                selection = items[target].id
+            }
+        }
+    }
+}
+
+/// 详情页里的一只静止的盒子：同一套透视，微微侧过来露出书脊
+struct StillBox: View {
+    var front: UIImage?
+    var spine: UIImage?
+    var size: CGFloat
+    var depth: CGFloat
+    var angle: Double = 24
+
+    var body: some View {
+        let w = Double(size), dep = Double(depth)
+        let box = w * 1.12
+        let camera = M4.ry(angle) * M4.t(dep * 0.8, 0, -w * 0.08) * M4.persp(w * 2.75) * M4.t(box / 2, box / 2, 0)
+        let fM = M4.t(-w / 2, -w / 2, 0) * M4.t(0, 0, dep / 2) * camera
+        let sM = M4.t(-dep / 2, -w / 2, 0) * M4.ry(-90) * M4.t(-w / 2, 0, 0) * camera
+        ZStack(alignment: .topLeading) {
+            if let front {
+                Image(uiImage: front).resizable().frame(width: w, height: w)
+                    .overlay(
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0.2),
+                            .init(color: .white.opacity(0.2), location: 0.45),
+                            .init(color: .white.opacity(0.04), location: 0.57),
+                            .init(color: .clear, location: 0.75),
+                        ], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
+                    .projectionEffect(fM.projection)
+            }
+            if let spine {
+                Image(uiImage: spine).resizable().frame(width: dep, height: w)
+                    .overlay(LinearGradient(colors: [.white.opacity(0.14), .clear, .black.opacity(0.42)],
+                                            startPoint: .leading, endPoint: .trailing))
+                    .projectionEffect(sM.projection)
+            }
+        }
+        .frame(width: box, height: box, alignment: .topLeading)
     }
 }
