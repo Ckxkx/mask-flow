@@ -1,0 +1,508 @@
+[
+ {
+  "id": "fanbeauty",
+  "cn": "美黎汎",
+  "en": "FAN BEAUTY DIARY",
+  "tagline": "让保养成为日常的美好仪式",
+  "colors": [
+   "#1A1A1A",
+   "#177BA0"
+  ],
+  "hero": 0,
+  "products": [
+   {
+    "slug": "seagrape",
+    "cn": "海葡萄凝水保湿面膜",
+    "en": "Seagrape Deep Hydrating Water Gel Mask",
+    "effect": "补水保湿",
+    "pieces": 5
+   },
+   {
+    "slug": "dragons-blood",
+    "cn": "麒麟竭菌菇丝发酵修护面膜（龙血面膜）",
+    "en": "Dragon's Blood Lentinus Fermentation Facial Treatment Mask",
+    "effect": "舒缓修护",
+    "pieces": 5
+   },
+   {
+    "slug": "vc-orange-duo",
+    "cn": "瓷透光感淡斑美白双舱面膜（VC大桔美白面膜）",
+    "en": "Porcelain Whitening & Spot-Correcting Duo Mask",
+    "effect": "美白淡斑",
+    "pieces": 5
+   },
+   {
+    "slug": "centella-gauze",
+    "cn": "积雪草安肌特护修红冰纱布面膜",
+    "en": "Centella Asiatica Soothing & Repairing Gauze Mask",
+    "effect": "舒缓修红",
+    "pieces": 5
+   },
+   {
+    "slug": "reishi-truffle-balm",
+    "cn": "灵芝白松露琥珀蜜润淡纹油膏面膜",
+    "en": "Reishi & Tuber Magnatum Amber Anti-Wrinkle Balm Mask",
+    "effect": "淡纹抗皱",
+    "pieces": 5
+   },
+   {
+    "slug": "olive-water-oil",
+    "cn": "油橄榄臻萃润泽水油面膜（油敷面膜）",
+    "en": "Oleaeuropaea Extract Nourishing Water + Oil Mask",
+    "effect": "补水滋养",
+    "pieces": 5
+   },
+   {
+    "slug": "peony-brightening",
+    "cn": "美白晶透粉润美肌面膜（芍药美白面膜）",
+    "en": "Peony Brightening Hydration Mask",
+    "effect": "美白提亮",
+    "pieces": 5
+   },
+   {
+    "slug": "black-spruce-sleeping",
+    "cn": "黑云杉水光莹润睡美人面膜",
+    "en": "Black Spruce Hydra-Filler Black Mask – Sleeping Beauty",
+    "effect": "清洁控油",
+    "pieces": 5
+   },
+   {
+    "slug": "myrothamnus",
+    "cn": "密罗木青萃沁安凝乳面膜",
+    "en": "Myrothamnus Flabellifolia Moisturizing Emulsion Facial Mask",
+    "effect": "保湿舒缓",
+    "pieces": 5
+   },
+   {
+    "slug": "diamond-glitter",
+    "cn": "钻石聚光闪耀面膜",
+    "en": "Diamond Concentrated Glitter Mask",
+    "effect": "钻光补水",
+    "pieces": 5
+   },
+   {
+    "slug": "astaxanthin-morning",
+    "cn": "虾青素黑咖双抗冰塑早安面膜",
+    "en": "Astaxanthin Coffee Double Anti-Wrinkle Icy Morning Mask",
+    "effect": "抗皱紧致",
+    "pieces": 5
+   },
+   {
+    "slug": "tremella-okra",
+    "cn": "银耳秋葵糯叽叽鲜肌润养面膜",
+    "en": "Tremella & Okra Fresh Skin Moisturizing Mask",
+    "effect": "舒缓润养",
+    "pieces": 5
+   },
+   {
+    "slug": "bohr-porcelain",
+    "cn": "碳酸瓷娃娃波尔面膜",
+    "en": "Luminous Renewal Bohr Mask",
+    "effect": "焕亮柔嫩",
+    "pieces": 5
+   },
+   {
+    "slug": "peptide-face-neck",
+    "cn": "胜肽凝时抗皱乳霜面颈膜",
+    "en": "Peptides Anti-Aging Face & Neck Mask",
+    "effect": "紧致抗皱",
+    "pieces": 4
+   },
+   {
+    "slug": "acid-clay-cups",
+    "cn": "泥好酸双重清肌小杯泥膜",
+    "en": "Acids Double Cleansing Clay Mask",
+    "effect": "清洁控油",
+    "pieces": 10
+   },
+   {
+    "slug": "enzyme-jelly-cups",
+    "cn": "酶酸凝抛光净痘嫩肤小杯冻膜（水煮蛋面膜）",
+    "en": "Enzyme & Acid Clear and Glow Jelly Mask",
+    "effect": "抛光净肤",
+    "pieces": 10
+   }
+  ]
+ },
+ {
+  "id": "kefumei",
+  "cn": "可复美",
+  "en": "KOMFYMED",
+  "tagline": "皮肤有问题就找可复美",
+  "colors": [
+   "#0088A8",
+   "#1FA6CA"
+  ],
+  "hero": 0,
+  "products": [
+   {
+    "slug": "recombinant-collagen-dressing",
+    "cn": "重组胶原蛋白敷料",
+    "en": "Recombinant Collagen Dressing Mask",
+    "effect": "术后修护",
+    "pieces": 5
+   },
+   {
+    "slug": "collagen-repair-patch",
+    "cn": "重组胶原蛋白修护贴",
+    "en": "Recombinant Collagen Repair Mask",
+    "effect": "修护稳肌",
+    "pieces": 5
+   },
+   {
+    "slug": "renewing-soothing-essence-mask",
+    "cn": "重组胶原蛋白赋活舒缓精华面膜",
+    "en": "Recombinant Collagen Renewing Soothing Essence Mask",
+    "effect": "舒缓褪红",
+    "pieces": 5
+   },
+   {
+    "slug": "luminous-repair-essence-mask",
+    "cn": "重组胶原蛋白光奕御能修护精华面膜",
+    "en": "Recombinant Collagen Luminous And Repair Essence Mask",
+    "effect": "紧致焕亮",
+    "pieces": 5
+   },
+   {
+    "slug": "clear-acne-repair-mask",
+    "cn": "净痘修护面膜",
+    "en": "Clear Acne Repair Mask",
+    "effect": "控油净痘",
+    "pieces": 5
+   },
+   {
+    "slug": "sodium-hyaluronate-repair-mask",
+    "cn": "透明质酸钠修护贴",
+    "en": "Sodium Hyaluronate Repair Mask",
+    "effect": "补水舒缓",
+    "pieces": 5
+   },
+   {
+    "slug": "aqua-luminous-moisturizing-essence-mask",
+    "cn": "透明质酸钠藻萃盈润保湿精华面膜",
+    "en": "Aqua Luminous Moisturizing Essence Mask",
+    "effect": "补水保湿",
+    "pieces": 5
+   },
+   {
+    "slug": "ginsenoside-purifying-soothing-essence-mask",
+    "cn": "稀有人参皂苷致研净澈舒缓精华面膜",
+    "en": "Rare Ginsenoside Purifying And Soothing Essence Mask",
+    "effect": "控油舒缓",
+    "pieces": 5
+   },
+   {
+    "slug": "collagen-soothing-brightening-cup-mask",
+    "cn": "Human-like胶原蛋白舒护亮泽面膜",
+    "en": "Collagen Repairing And Brightening Mask",
+    "effect": "修护提亮",
+    "pieces": 10
+   },
+   {
+    "slug": "collagen-luminous-repair-cup-mask",
+    "cn": "重组胶原蛋白光奕律时修护精华面膜",
+    "en": "Recombinant Collagen Luminous Repair Mask",
+    "effect": "焕亮修护",
+    "pieces": 10
+   },
+   {
+    "slug": "collagen-soothing-gel-mask",
+    "cn": "重组胶原蛋白致安舒缓修护精华冻膜",
+    "en": "Recombinant Collagen Soothing And Repairing Essence Gel Mask",
+    "effect": "舒缓褪红",
+    "pieces": 10
+   },
+   {
+    "slug": "ginsenoside-clay-mask",
+    "cn": "稀有人参皂苷致研控油清洁泥膜",
+    "en": "Rare Ginsenoside Oil Control And Purifying Clay Mask",
+    "effect": "控油清洁",
+    "pieces": 10
+   }
+  ]
+ },
+ {
+  "id": "fuerjia",
+  "cn": "敷尔佳",
+  "en": "VOOLGA",
+  "tagline": "敷面膜 敷尔佳",
+  "colors": [
+   "#2260EF",
+   "#009361"
+  ],
+  "hero": 0,
+  "products": [
+   {
+    "slug": "white-mask",
+    "cn": "医用透明质酸钠修复贴（白膜）",
+    "en": "Medical Sodium Hyaluronate Dressing (White Mask)",
+    "effect": "创面修复",
+    "pieces": 5
+   },
+   {
+    "slug": "black-mask",
+    "cn": "医用透明质酸钠修复贴（黑膜）",
+    "en": "Medical Sodium Hyaluronate Dressing (Black Mask)",
+    "effect": "痘肌修复",
+    "pieces": 5
+   },
+   {
+    "slug": "collagen-iii-dressing",
+    "cn": "医用重组III型人源化胶原蛋白贴（绿膜）",
+    "en": "Medical Recombinant Human-like Type III Collagen Dressing",
+    "effect": "屏障修护",
+    "pieces": 5
+   },
+   {
+    "slug": "acne-clearing",
+    "cn": "清痘净肤修护贴 2.0",
+    "en": "Acne Cleansing Repair Mask 2.0",
+    "effect": "祛痘控油",
+    "pieces": 5
+   },
+   {
+    "slug": "centella",
+    "cn": "积雪草舒缓修护面膜 2.0",
+    "en": "Centella Asiatica Soothing and Repair Mask",
+    "effect": "舒缓修护",
+    "pieces": 5
+   },
+   {
+    "slug": "lactobionic-oil-control",
+    "cn": "乳糖酸控油敛肤面膜",
+    "en": "Lactobionic Acid Oil Control Astringent Skin Mask",
+    "effect": "控油敛肤",
+    "pieces": 5
+   },
+   {
+    "slug": "niacinamide-brightening",
+    "cn": "烟酰胺美白淡斑修护面膜",
+    "en": "Nicotinamide Whitening Corrector & Fading Spot Repair Mask",
+    "effect": "美白淡斑",
+    "pieces": 5
+   },
+   {
+    "slug": "brightening-whitening",
+    "cn": "亮肤臻白面膜",
+    "en": "Skin Lightening and Refining Whitening Mask",
+    "effect": "提亮美白",
+    "pieces": 5
+   },
+   {
+    "slug": "ectoin-night-repair",
+    "cn": "依克多因熬夜修护贴",
+    "en": "Ectoin Night Repair Mask",
+    "effect": "熬夜修护",
+    "pieces": 5
+   },
+   {
+    "slug": "astaxanthin-tranexamic",
+    "cn": "虾青素传明酸修护贴",
+    "en": "Astaxanthin Tranexamic Acid Repair Mask",
+    "effect": "提亮修护",
+    "pieces": 5
+   },
+   {
+    "slug": "collagen-water-glow",
+    "cn": "胶原蛋白水光修护贴",
+    "en": "Collagen Water Brightening Repair Mask",
+    "effect": "保湿焕亮",
+    "pieces": 5
+   },
+   {
+    "slug": "b5-soothing",
+    "cn": "B5舒缓修护贴",
+    "en": "B5 Soothing and Repair Mask",
+    "effect": "舒缓保湿",
+    "pieces": 5
+   }
+  ]
+ },
+ {
+  "id": "mediheal",
+  "cn": "美迪惠尔",
+  "en": "MEDIHEAL",
+  "tagline": "为了每个人的美迪惠尔",
+  "colors": [
+   "#1D2088",
+   "#204FC2"
+  ],
+  "hero": 0,
+  "products": [
+   {
+    "slug": "nmf-ampoule",
+    "cn": "美迪惠尔N.M.F针剂水库面膜",
+    "en": "The N.M.F Ampoule Mask",
+    "effect": "补水保湿",
+    "pieces": 10
+   },
+   {
+    "slug": "teatree",
+    "cn": "美迪惠尔茶树舒缓维稳面膜",
+    "en": "Teatree Essential Mask Calming Moisture",
+    "effect": "舒缓控油",
+    "pieces": 10
+   },
+   {
+    "slug": "madecassoside",
+    "cn": "美迪惠尔积雪草净透修护面膜",
+    "en": "Madecassoside Essential Mask Blemish Repair",
+    "effect": "修护淡痘印",
+    "pieces": 10
+   },
+   {
+    "slug": "collagen",
+    "cn": "美迪惠尔胶原蛋白弹润面膜",
+    "en": "Skin Firming (Collagen) Essential Mask Core Firming",
+    "effect": "紧致弹润",
+    "pieces": 10
+   },
+   {
+    "slug": "rose-pdrn",
+    "cn": "美迪惠尔玫瑰光泽PDRN面膜",
+    "en": "Rose PDRN Essential Mask Healthy Glow",
+    "effect": "细腻光泽",
+    "pieces": 10
+   },
+   {
+    "slug": "ceramide",
+    "cn": "美迪惠尔神经酰胺保湿修护面膜",
+    "en": "Ceramide Essential Mask Moisture Barrier",
+    "effect": "屏障修护",
+    "pieces": 10
+   },
+   {
+    "slug": "hyaluronate",
+    "cn": "美迪惠尔透明质酸保湿面膜",
+    "en": "Hyaluronate Essential Mask Ultra Hydration",
+    "effect": "深层补水",
+    "pieces": 10
+   },
+   {
+    "slug": "vitamin-c",
+    "cn": "美迪惠尔维C提亮面膜",
+    "en": "Vitamin C Essential Mask Clear Toning",
+    "effect": "提亮焕采",
+    "pieces": 10
+   },
+   {
+    "slug": "nmf-nude-gel",
+    "cn": "美迪惠尔N.M.F水凝胶面膜",
+    "en": "N.M.F Nude Gel Mask",
+    "effect": "水润保湿",
+    "pieces": 10
+   },
+   {
+    "slug": "dermaplus-cica",
+    "cn": "美迪惠尔积雪草镇静面膜(Dermaplus)",
+    "en": "Dermaplus Cica Mask",
+    "effect": "镇静舒缓",
+    "pieces": 10
+   },
+   {
+    "slug": "retinol-collagen",
+    "cn": "美迪惠尔视黄醇胶原提拉面膜",
+    "en": "Retinol Collagen Ampoule Lifting Mask",
+    "effect": "提拉紧致",
+    "pieces": 0
+   }
+  ]
+ },
+ {
+  "id": "mbd",
+  "cn": "我的美丽日记",
+  "en": "MY BEAUTY DIARY",
+  "tagline": "日記你的美麗",
+  "colors": [
+   "#D94B76",
+   "#3C3737"
+  ],
+  "hero": 0,
+  "products": [
+   {
+    "slug": "black-pearl",
+    "cn": "黑珍珠煥白面膜",
+    "en": "Black Pearl Brightening Mask",
+    "effect": "淨白提亮",
+    "pieces": 8
+   },
+   {
+    "slug": "birds-nest",
+    "cn": "官燕窩全效滋養面膜",
+    "en": "Imperial Bird's Nest Nourishing Mask",
+    "effect": "滋潤彈力",
+    "pieces": 8
+   },
+   {
+    "slug": "hyaluronic-acid",
+    "cn": "玻尿酸極效保濕面膜",
+    "en": "Hyaluronic Acid Ultra Moisturizing Mask",
+    "effect": "長效保濕",
+    "pieces": 8
+   },
+   {
+    "slug": "aloe-vera",
+    "cn": "沙地蘆薈舒緩面膜",
+    "en": "Aloe Vera Soothing Mask",
+    "effect": "保濕舒緩",
+    "pieces": 8
+   },
+   {
+    "slug": "natto",
+    "cn": "納豆發酵保濕面膜",
+    "en": "Natto Fermented Moisturizing Mask",
+    "effect": "保濕滋潤",
+    "pieces": 8
+   },
+   {
+    "slug": "ex-black-pearl",
+    "cn": "保濕能亮雙激粹EX+黑珍珠面膜",
+    "en": "Moisture Power Brightening Black Pearl EX+ Mask",
+    "effect": "保濕淨白",
+    "pieces": 6
+   },
+   {
+    "slug": "myrothamnus",
+    "cn": "蜜若藍超能補水面膜",
+    "en": "Rejuvenate Deep Hydration Mask",
+    "effect": "補水保濕",
+    "pieces": 5
+   },
+   {
+    "slug": "star-lily",
+    "cn": "星百合超能煥白面膜",
+    "en": "Rejuvenate Triple-brightening Mask",
+    "effect": "淨白提亮",
+    "pieces": 5
+   },
+   {
+    "slug": "snow-pearl",
+    "cn": "雪珍珠超能修護面膜",
+    "en": "Rejuvenate Hydra-repairing Mask",
+    "effect": "修護彈力",
+    "pieces": 5
+   },
+   {
+    "slug": "cica",
+    "cn": "積雪草超能舒緩修復面膜",
+    "en": "Rejuvenate Cica Ultra Calming Mask",
+    "effect": "舒緩修護",
+    "pieces": 5
+   },
+   {
+    "slug": "nmn-vitamin-b",
+    "cn": "活能抗老保濕面膜",
+    "en": "Triple Vitamin B NMN Mask",
+    "effect": "保濕抗老",
+    "pieces": 5
+   },
+   {
+    "slug": "b5-repair",
+    "cn": "玻尿酸B5修護面膜",
+    "en": "Ultra Hydrating B5 Revitalizing Mask",
+    "effect": "修護保濕",
+    "pieces": 5
+   }
+  ]
+ }
+]

@@ -1,0 +1,51 @@
+name: Build unsigned IPA
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | tail -1)"; xcodebuild -version
+      - name: Generate project
+        run: brew install xcodegen && xcodegen generate
+      - name: Build (no signing)
+        run: |
+          status=0
+          xcodebuild -project MaskFlow.xcodeproj -scheme MaskFlow -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > xcodebuild.log 2>&1 || status=$?
+          grep -E 'error:|BUILD' xcodebuild.log || true
+          if [ "$status" -ne 0 ]; then echo "::error::xcodebuild failed ($status)"; exit 1; fi
+          test -f build/Build/Products/Release-iphoneos/MaskFlow.app/catalog.json
+          test -d build/Build/Products/Release-iphoneos/MaskFlow.app/Covers
+      - name: Read version
+        id: ver
+        run: echo "v=$(grep -m1 'MARKETING_VERSION' project.yml | sed -E 's/.*"([^"]+)".*/\1/')" >> "$GITHUB_OUTPUT"
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/MaskFlow.app Payload/
+          zip -qry "MaskFlow-${{ steps.ver.outputs.v }}.ipa" Payload
+          ls -lh *.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MaskFlow-${{ steps.ver.outputs.v }}-ipa
+          path: MaskFlow-*.ipa
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        run: |
+          gh release delete "v${{ steps.ver.outputs.v }}" --cleanup-tag --yes || true
+          gh release create "v${{ steps.ver.outputs.v }}" "MaskFlow-${{ steps.ver.outputs.v }}.ipa" \
+            --target "${{ github.sha }}" --title "Mask Flow v${{ steps.ver.outputs.v }}" \
+            --notes "未签名 IPA，用 SideStore / AltStore / TrollStore 等自签安装。"
+        env:
+          GH_TOKEN: ${{ github.token }}
