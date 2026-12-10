@@ -24,9 +24,13 @@ struct Brand: Codable, Identifiable, Hashable {
     let tagline: String
     let colors: [String]
     let hero: Int
+    let side: [Int]
     var products: [Mask]
 
     var heroMask: Mask? { products.indices.contains(hero) ? products[hero] : products.first }
+    var sideMasks: [Mask] { side.filter { products.indices.contains($0) && $0 != hero }.prefix(2).map { products[$0] } }
+    /// 品牌盒色带用的主色
+    var bandColor: Color { Color(hex: colors.first ?? "#3A3A3C") }
     var tint: Color { Color(hex: colors.last ?? "#3A3A3C") }
     var base: Color {
         let c = tint
@@ -54,6 +58,16 @@ enum CoverImages {
         if let hit = cache.object(forKey: key) { return hit }
         guard let url = Bundle.main.url(forResource: mask.slug, withExtension: "webp",
                                         subdirectory: "Covers/\(mask.brandID)"),
+              let img = UIImage(contentsOfFile: url.path) else { return nil }
+        cache.setObject(img, forKey: key)
+        return img
+    }
+
+    static func logo(for brandID: String) -> UIImage? {
+        let key = ("logo/" + brandID) as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        guard let url = Bundle.main.url(forResource: "logo", withExtension: "png",
+                                        subdirectory: "Covers/\(brandID)"),
               let img = UIImage(contentsOfFile: url.path) else { return nil }
         cache.setObject(img, forKey: key)
         return img
