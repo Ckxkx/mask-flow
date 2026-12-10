@@ -129,46 +129,104 @@ final class Wheel: NSObject, ObservableObject {
     private func clamp(_ i: Int) -> Int { max(0, min(max(count - 1, 0), i)) }
 }
 
-/// 横向封面流（Cover Flow）。
-///
-/// 黑底，正中一张正对你，两边的封面向中间侧转排开，底下一道镜面倒影。
-/// 每张封面先画成一张图（`render`），滑动时只挪图片，不卡。
-struct CoverFlow<Item: Identifiable>: View where Item.ID: Hashable {
+// MARK: - 3D 唱片架（参考 lizhi.craigary.net / craigary/online-vinyl-player，MIT）
+//
+// 每张封面是一只有厚度的盒子：书脊对着你、封面朝中间斜过去；正中那只几乎只露书脊。
+// 横屏左右排，竖屏上下排。所有面共用一个透视相机，用 projectionEffect 直接投影，
+// 所以盒子的封面和书脊严丝合缝、近大远小是真的。
+
+/// 4x4 矩阵，行向量约定（p' = p · M），和 Core Animation 一致
+struct M4 {
+    var m: [Double]   // 行优先 16 个数
+
+    static let identity = M4(m: [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1])
+
+    static func t(_ x: Double, _ y: Double, _ z: Double) -> M4 {
+        var r = identity; r.m[12] = x; r.m[13] = y; r.m[14] = z; return r
+    }
+    static func ry(_ deg: Double) -> M4 {
+        let a = deg * .pi / 180, c = cos(a), s = sin(a)
+        var r = identity; r.m[0] = c; r.m[2] = -s; r.m[8] = s; r.m[10] = c; return r
+    }
+    static func rx(_ deg: Double) -> M4 {
+        let a = deg * .pi / 180, c = cos(a), s = sin(a)
+        var r = identity; r.m[5] = c; r.m[6] = s; r.m[9] = -s; r.m[10] = c; return r
+    }
+    static func persp(_ d: Double) -> M4 {
+        var r = identity; r.m[11] = -1 / d; return r
+    }
+    static func * (a: M4, b: M4) -> M4 {
+        var r = [Double](repeating: 0, count: 16)
+        for i in 0..<4 { for j in 0..<4 {
+            var v = 0.0
+            for k in 0..<4 { v += a.m[i * 4 + k] * b.m[k * 4 + j] }
+            r[i * 4 + j] = v
+        } }
+        return M4(m: r)
+    }
+    func apply(_ x: Double, _ y: Double) -> CGPoint {
+        let X = x * m[0] + y * m[4] + m[12]
+        let Y = x * m[1] + y * m[5] + m[13]
+        let W = x * m[3] + y * m[7] + m[15]
+        return CGPoint(x: X / W, y: Y / W)
+    }
+    var projection: ProjectionTransform {
+        var t = CATransform3DIdentity
+        t.m11 = m[0];  t.m12 = m[1];  t.m13 = m[2];  t.m14 = m[3]
+        t.m21 = m[4];  t.m22 = m[5];  t.m23 = m[6];  t.m24 = m[7]
+        t.m31 = m[8];  t.m32 = m[9];  t.m33 = m[10]; t.m34 = m[11]
+        t.m41 = m[12]; t.m42 = m[13]; t.m43 = m[14]; t.m44 = m[15]
+        return ProjectionTransform(t)
+    }
+}
+
+struct ShelfFlow<Item: Identifiable>: View where Item.ID: Hashable {
     let items: [Item]
     @Binding var selection: Item.ID?
-    /// 封面的宽和高（品牌盒是方的，卡包是竖的）
-    var coverSize: CGSize
+    /// 封面尺寸（品牌盒方形，卡包竖长）和盒子厚度
+    var faceSize: CGSize
+    var depth: CGFloat
+    var landscape: Bool
     var onOpen: (Item) -> Void
-    var render: (Item) -> UIImage?
+    /// 封面整张图
+    var front: (Item) -> UIImage?
+    /// 书脊图：横屏时是 depth × 高 的竖条，竖屏时是 宽 × depth 的横条
+    var spine: (Item) -> UIImage?
 
     @StateObject private var wheel = Wheel()
 
-    private var s: CGFloat { coverSize.width }
-    private var step: CGFloat { s * 0.6 }
-    private var reflection: CGFloat { coverSize.height * 0.38 }
+    private var mainSize: CGFloat { landscape ? faceSize.height : faceSize.width }
+    private var slot: CGFloat { (mainSize * (landscape ? 0.39 : 0.4)).rounded() }
+    private var perspective: Double { Double(mainSize) * (landscape ? 2.75 : 3.1) }
+    private var dragStep: CGFloat { landscape ? max(64, slot * 0.78) : max(54, slot * 0.68) }
 
     var body: some View {
         GeometryReader { geo in
-            let mid = geo.size.width / 2
+            let W = geo.size.width, H = geo.size.height
             ZStack(alignment: .topLeading) {
-                ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
-                    let d = CGFloat(i) - wheel.pos
-                    if abs(d) < 7 {
-                        tile(item, index: i, d: d)
-                            .position(x: mid + offsetX(d), y: (coverSize.height + reflection) / 2)
-                            .zIndex(-Double(abs(d)))
-                    }
+                Color.clear
+                ForEach(order(), id: \.self) { i in
+                    let d = Double(i) - Double(wheel.pos)
+                    box(items[i], d: d, stageW: W, stageH: H)
                 }
             }
-            .frame(width: geo.size.width, height: coverSize.height + reflection)
+            .frame(width: W, height: H)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 4)
-                    .onChanged { v in wheel.drag(translation: v.translation.width, step: step) }
-                    .onEnded { v in wheel.release(velocity: v.velocity.width, step: step) }
+                    .onChanged { v in
+                        wheel.drag(translation: landscape ? v.translation.width : v.translation.height, step: dragStep)
+                    }
+                    .onEnded { v in
+                        wheel.release(velocity: landscape ? v.velocity.width : v.velocity.height, step: dragStep)
+                    }
+            )
+            .simultaneousGesture(
+                SpatialTapGesture().onEnded { v in
+                    tap(at: v.location, W: W, H: H)
+                }
             )
         }
-        .frame(height: coverSize.height + reflection)
         .onAppear {
             let i = items.firstIndex { $0.id == selection } ?? 0
             wheel.setup(count: items.count, index: i)
@@ -178,64 +236,133 @@ struct CoverFlow<Item: Identifiable>: View where Item.ID: Hashable {
         }
         .onChange(of: items.count) { _, n in wheel.setup(count: n, index: wheel.index) }
         .task {
-            // 先把附近几张画好，后面的空闲时慢慢画
             for item in items {
-                _ = render(item)
+                _ = front(item); _ = spine(item)
                 await Task.yield()
             }
         }
     }
 
-    /// 第一张侧转封面离中心 0.78 张宽，之后每张再挪 0.34 张宽
-    private func offsetX(_ d: CGFloat) -> CGFloat {
+    /// 远的先画，近的后画
+    private func order() -> [Int] {
+        let p = Double(wheel.pos)
+        return items.indices
+            .filter { abs(Double($0) - p) < 7.5 }
+            .sorted { abs(Double($0) - p) > abs(Double($1) - p) }
+    }
+
+    private func angle(_ d: Double) -> Double {
         let a = abs(d)
-        let n = min(a, 1)
-        let sign: CGFloat = d < 0 ? -1 : 1
-        return sign * (n * s * 0.78 + max(a - 1, 0) * s * 0.34)
+        if a < 0.0001 { return 89.2 }
+        return 89.2 - 24 * (1 - exp(-a * 0.65))
+    }
+
+    /// 盒子的姿态：书脊落在 d × 间距 的位置，封面绕书脊向中间转开
+    private func pose(_ d: Double) -> M4 {
+        let half = Double(mainSize) / 2
+        let A = angle(d), r = A * .pi / 180
+        let c = cos(r), s = sin(r)
+        let spineZ = -min(abs(d), 5) * 4
+        let pos = d * Double(slot)
+        let center = pos + (d <= 0 ? half * c : -half * c)
+        let cz = spineZ - half * s
+        if landscape {
+            return M4.ry(d <= 0 ? A : -A) * M4.t(center, 0, cz)
+        } else {
+            return M4.rx(d <= 0 ? -A : A) * M4.t(0, center, cz)
+        }
     }
 
     @ViewBuilder
-    private func tile(_ item: Item, index i: Int, d: CGFloat) -> some View {
+    private func box(_ item: Item, d: Double, stageW: CGFloat, stageH: CGFloat) -> some View {
+        let w = Double(faceSize.width), h = Double(faceSize.height), dep = Double(depth)
+        let camera = pose(d) * M4.persp(perspective) * M4.t(Double(stageW) / 2, Double(stageH) / 2, 0)
         let a = abs(d)
-        let n = min(a, 1)
-        let sign: CGFloat = d < 0 ? -1 : 1
-        let w = coverSize.width, h = coverSize.height
-        if let img = render(item) {
-            VStack(spacing: 2) {
+        let fade = a > 4 ? max(0, 1 - (a - 4) / 2.5) : 1
+        let shade = min(0.28, max(0.03, (1 - min(a, 4) / 4) * 0.22)) + min(a * 0.06, 0.3)
+
+        // 封面
+        let fM = M4.t(-w / 2, -h / 2, 0) * M4.t(0, 0, dep / 2) * camera
+        // 书脊：横屏左右两条，竖屏上下两条；只画朝向镜头的那条
+        let sw = landscape ? dep : w, sh = landscape ? h : dep
+        let sideA = landscape ? M4.ry(-90) * M4.t(-w / 2, 0, 0) : M4.rx(90) * M4.t(0, -h / 2, 0)
+        let sideB = landscape ? M4.ry(90) * M4.t(w / 2, 0, 0) : M4.rx(-90) * M4.t(0, h / 2, 0)
+        let aM = M4.t(-sw / 2, -sh / 2, 0) * sideA * camera
+        let bM = M4.t(-sw / 2, -sh / 2, 0) * sideB * camera
+
+        ZStack(alignment: .topLeading) {
+            if facing(fM, w, h), let img = front(item) {
                 Image(uiImage: img)
                     .resizable()
                     .interpolation(.medium)
                     .frame(width: w, height: h)
-
-                // 镜面倒影
-                Image(uiImage: img)
-                    .resizable()
-                    .interpolation(.low)
-                    .frame(width: w, height: h)
-                    .scaleEffect(x: 1, y: -1, anchor: .center)
-                    .frame(width: w, height: reflection, alignment: .top)
-                    .clipped()
-                    .mask(LinearGradient(colors: [.black.opacity(0.3), .clear],
-                                         startPoint: .top, endPoint: .bottom))
-                    .accessibilityHidden(true)
+                    .overlay(Color.black.opacity(shade))
+                    .overlay(gloss(d))
+                    .projectionEffect(fM.projection)
             }
-            .frame(width: w)
-            .rotation3DEffect(.degrees(Double(-sign * n * 62)),
-                              axis: (x: 0, y: 1, z: 0),
-                              anchor: .center,
-                              perspective: 0.55)
-            .scaleEffect(1 - n * 0.06)
-            .brightness(-Double(min(a * 0.12, 0.4)))
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if i == wheel.index && !wheel.isMoving {
-                    onOpen(item)
-                } else {
-                    wheel.scroll(to: i)
+            if let img = spine(item) {
+                if facing(aM, sw, sh) {
+                    spineFace(img, sw, sh, first: true).projectionEffect(aM.projection)
+                }
+                if facing(bM, sw, sh) {
+                    spineFace(img, sw, sh, first: false).projectionEffect(bM.projection)
                 }
             }
-        } else {
-            Color.clear.frame(width: w, height: h + reflection)
         }
+        .frame(width: 1, height: 1, alignment: .topLeading)
+        .opacity(fade)
+        .allowsHitTesting(false)
+    }
+
+    private func spineFace(_ img: UIImage, _ w: Double, _ h: Double, first: Bool) -> some View {
+        Image(uiImage: img)
+            .resizable()
+            .interpolation(.medium)
+            .frame(width: w, height: h)
+            .overlay(
+                LinearGradient(stops: [
+                    .init(color: .white.opacity(first ? 0.14 : 0), location: 0),
+                    .init(color: .clear, location: 0.24),
+                    .init(color: .clear, location: 0.78),
+                    .init(color: .black.opacity(first ? 0.42 : 0.42), location: 1),
+                ], startPoint: landscape ? .leading : .top, endPoint: landscape ? .trailing : .bottom)
+            )
+    }
+
+    /// 封面上随位置移动的一道塑封反光
+    private func gloss(_ d: Double) -> some View {
+        let p = 0.48 + d * 0.05
+        return LinearGradient(stops: [
+            .init(color: .clear, location: max(0, p - 0.24)),
+            .init(color: .white.opacity(0.22), location: min(1, max(0, p))),
+            .init(color: .white.opacity(0.05), location: min(1, max(0, p + 0.12))),
+            .init(color: .clear, location: min(1, max(0, p + 0.28))),
+        ], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    /// 投影后四个角是顺时针（朝着镜头）才画，背面不画
+    private func facing(_ M: M4, _ w: Double, _ h: Double) -> Bool {
+        let q = [M.apply(0, 0), M.apply(w, 0), M.apply(w, h), M.apply(0, h)]
+        var area = 0.0
+        for k in 0..<4 {
+            let p1 = q[k], p2 = q[(k + 1) % 4]
+            area += Double(p1.x * p2.y - p2.x * p1.y)
+        }
+        return area > 0.5
+    }
+
+    private func tap(at p: CGPoint, W: CGFloat, H: CGFloat) {
+        guard !wheel.isMoving else { return }
+        let off = landscape ? p.x - W / 2 : p.y - H / 2
+        let cross = landscape ? p.y - H / 2 : p.x - W / 2
+        let crossHalf = (landscape ? faceSize.height : faceSize.width) / 2
+        guard abs(cross) < crossHalf * 1.1 else { return }
+        let here = wheel.index
+        if abs(off) < max(slot * 0.42, 26) {
+            if items.indices.contains(here) { onOpen(items[here]) }
+            return
+        }
+        let k = off > 0 ? Int(ceil(off / slot)) : Int(floor(off / slot))
+        wheel.scroll(to: here + k)
     }
 }

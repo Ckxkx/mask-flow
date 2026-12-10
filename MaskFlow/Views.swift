@@ -37,20 +37,26 @@ struct ShelfView: View {
     var body: some View {
         NavigationStack(path: $path) {
             GeometryReader { geo in
-                // 横屏按高度定尺寸；竖屏按宽度
+                // 尺寸沿用参考站：横屏按高度，竖屏按宽度
                 let landscape = geo.size.width > geo.size.height
-                let size = landscape ? min(geo.size.width * 0.42, geo.size.height * 0.56, 320)
-                                     : min(geo.size.width * 0.64, geo.size.height * 0.4, 380)
-                ZStack {
-                    CoverFlow(items: brands, selection: $selected,
-                              coverSize: CGSize(width: size, height: size)) { brand in
-                        path.append(.brand(brand.id))
-                    } render: { brand in
-                        RenderedCovers.image(key: "brand/" + brand.id, size: CGSize(width: size, height: size)) {
-                            BrandCover(brand: brand, size: size)
-                        }
+                let size = landscape ? min(max((geo.size.height * 0.64).rounded(), 220), 440)
+                                     : min(max((geo.size.width * 0.78).rounded(), 240), 360)
+                let depth = (min(max(size * 0.036, 12), 16) / 2).rounded() * 2
+                ShelfFlow(items: brands, selection: $selected,
+                          faceSize: CGSize(width: size, height: size), depth: depth,
+                          landscape: landscape) { brand in
+                    path.append(.brand(brand.id))
+                } front: { brand in
+                    RenderedCovers.image(key: "brand/" + brand.id, size: CGSize(width: size, height: size)) {
+                        BrandCover(brand: brand, size: size)
                     }
-                    .offset(y: landscape ? size * 0.12 : 0)
+                } spine: { brand in
+                    let sz = landscape ? CGSize(width: depth, height: size) : CGSize(width: size, height: depth)
+                    return RenderedCovers.image(key: "brandspine/" + brand.id, size: sz) {
+                        SpineLabel(title: brand.cn, note: "\(brand.products.count) 款",
+                                   tail: "MF-\(String(format: "%03d", (brands.firstIndex(of: brand) ?? 0) + 1))",
+                                   color: brand.bandColor, length: size, thickness: depth, vertical: landscape)
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .topLeading) { header }
@@ -92,24 +98,37 @@ struct ShelfView: View {
 
     @ViewBuilder private var caption: some View {
         if let b = current {
-            VStack(spacing: 3) {
-                Text(b.cn)
-                    .font(.system(size: 19, weight: .bold, design: .serif))
-                Text(b.en.isEmpty ? "\(b.products.count) 款" : "\(b.en) · \(b.products.count) 款")
-                    .font(.system(size: 12, weight: .medium, design: .serif))
-                    .italic()
-                    .tracking(1)
-                    .foregroundStyle(.white.opacity(0.55))
-                let s = store.stock(of: b)
-                Text(s > 0 ? "库存 \(s) 片" : "还没有库存")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.4))
-            }
-            .foregroundStyle(.white)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 24)
-            .animation(.snappy, value: selected)
+            let st = store.stock(of: b)
+            CaptionPill(lead: "\(b.products.count) 款", title: b.cn,
+                        trail: st > 0 ? "库存 \(st) 片" : "还没有库存")
+                .animation(.snappy, value: selected)
         }
+    }
+}
+
+/// 底部胶囊：参考站那种「日期 · 专辑名」的说明条
+struct CaptionPill: View {
+    var lead: String
+    var title: String
+    var trail: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(lead).foregroundStyle(.white.opacity(0.6))
+            Text("·").foregroundStyle(.white.opacity(0.35))
+            Text(title).fontWeight(.semibold).lineLimit(1)
+            if !trail.isEmpty {
+                Text("·").foregroundStyle(.white.opacity(0.35))
+                Text(trail).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+            }
+        }
+        .font(.system(size: 14, weight: .medium))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 9)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(.white.opacity(0.15), lineWidth: 0.5))
+        .padding(.horizontal, 20)
     }
 }
 
@@ -128,38 +147,34 @@ struct BrandView: View {
     var body: some View {
         GeometryReader { geo in
             let landscape = geo.size.width > geo.size.height
-            // 卡包竖长，宽:高 = 0.72
-            let ph = landscape ? min(geo.size.height * 0.64, 300) : min(geo.size.width * 0.56 / 0.72, geo.size.height * 0.48, 420)
+            // 卡包竖长，宽:高 = 0.72，比品牌盒薄
+            let ph = landscape ? min(max((geo.size.height * 0.66).rounded(), 220), 420)
+                               : min(max((geo.size.width * 0.66).rounded(), 200), 320) / 0.72
             let pw = ph * 0.72
-            ZStack {
-                CoverFlow(items: brand.products, selection: $selected,
-                          coverSize: CGSize(width: pw, height: ph)) { m in
-                    path.append(.mask(m.id))
-                } render: { m in
-                    RenderedCovers.image(key: "pack/" + m.id, size: CGSize(width: pw, height: ph)) {
-                        PackCover(mask: m, width: pw, height: ph)
-                    }
+            let depth: CGFloat = 8
+            ShelfFlow(items: brand.products, selection: $selected,
+                      faceSize: CGSize(width: pw, height: ph), depth: depth,
+                      landscape: landscape) { m in
+                path.append(.mask(m.id))
+            } front: { m in
+                RenderedCovers.image(key: "pack/" + m.id, size: CGSize(width: pw, height: ph)) {
+                    PackCover(mask: m, width: pw, height: ph)
                 }
-                .offset(y: landscape ? ph * 0.06 : 0)
+            } spine: { m in
+                let sz = landscape ? CGSize(width: depth, height: ph) : CGSize(width: pw, height: depth)
+                return RenderedCovers.image(key: "packspine/" + m.id, size: sz) {
+                    SpineLabel(title: m.cn, note: m.effect, tail: "",
+                               color: CoverImages.bodyColor(for: m), length: landscape ? ph : pw,
+                               thickness: depth, vertical: landscape)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) {
                 if let m = current {
                     let r = store.record(m)
-                    VStack(spacing: 3) {
-                        Text(m.cn)
-                            .font(.system(size: 17, weight: .bold, design: .serif))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text(detailLine(m, r))
-                            .font(.system(size: 12, weight: .medium, design: .serif))
-                            .italic()
-                            .foregroundStyle(.white.opacity(0.55))
-                    }
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 40)
-                    .padding(.bottom, 4)
+                    CaptionPill(lead: m.effect.isEmpty ? "\(m.pieces) 片/盒" : m.effect, title: m.cn,
+                                trail: r.stock > 0 ? "库存 \(r.stock) 片" : "敷过 \(r.uses) 次")
+                        .padding(.bottom, 6)
                     .animation(.snappy, value: selected)
                 }
             }
@@ -488,5 +503,50 @@ struct PackShape: Shape {
         }
         p.closeSubpath()
         return p
+    }
+}
+
+/// 书脊上的字：名字、小注、尾号。横屏盒子的书脊是竖条，字转 90° 竖着排
+struct SpineLabel: View {
+    var title: String
+    var note: String
+    var tail: String
+    var color: Color
+    var length: CGFloat
+    var thickness: CGFloat
+    var vertical: Bool
+
+    var body: some View {
+        let ink: Color = color.luminance > 0.55 ? Color(hex: "#1C1A17") : .white
+        let fs = max(5, thickness * 0.62)
+        let row = HStack(spacing: fs * 0.6) {
+            Text(title)
+                .font(.system(size: fs, weight: .semibold, design: .serif))
+                .lineLimit(1)
+            if !note.isEmpty {
+                Text(note)
+                    .font(.system(size: fs * 0.82, weight: .medium))
+                    .opacity(0.6)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if !tail.isEmpty {
+                Text(tail)
+                    .font(.system(size: fs * 0.8, weight: .medium, design: .monospaced))
+                    .opacity(0.6)
+            }
+        }
+        .foregroundStyle(ink)
+        .padding(.horizontal, fs * 1.2)
+        .frame(width: length, height: thickness)
+        .background(color)
+
+        if vertical {
+            row
+                .rotationEffect(.degrees(-90))
+                .frame(width: thickness, height: length)
+        } else {
+            row
+        }
     }
 }
