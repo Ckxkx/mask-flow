@@ -39,32 +39,30 @@ struct ShelfView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            GeometryReader { geo in
-                // 竖着拿也是左右排的唱片架（用户觉得横排顺手好看）
-                // 横竖屏用同一个尺寸：转屏时不用重画封面，只是挪位置，过渡更顺
-                let landscape = true
-                let size = ShelfMetrics.size
-                let depth = (min(max(size * 0.036, 12), 16) / 2).rounded() * 2
-                ShelfFlow(items: brands, selection: $selected,
-                          faceSize: CGSize(width: size, height: size), depth: depth,
-                          landscape: landscape) { brand in
-                    path.append(.brand(brand.id))
-                } front: { brand in
-                    RenderedCovers.image(key: "brand/" + brand.id, size: CGSize(width: size, height: size)) {
-                        BrandCover(brand: brand, size: size)
-                    }
-                } spine: { brand in
-                    let sz = landscape ? CGSize(width: depth, height: size) : CGSize(width: size, height: depth)
-                    return RenderedCovers.image(key: "brandspine/\(brand.id)/\(store.stock(of: brand))", size: sz) {
-                        SpineLabel(title: brand.cn, note: "\(brand.products.count) 款",
-                                   tail: store.stock(of: brand) > 0 ? "存 \(store.stock(of: brand)) 片" : "",
-                                   color: brand.bandColor, length: size, thickness: depth, vertical: landscape)
-                    }
+            // 竖着拿也是左右排的唱片架（用户觉得横排顺手好看）
+            // 横竖屏用同一个尺寸：转屏时不用重画封面，只是挪位置，过渡更顺
+            let landscape = true
+            let size = ShelfMetrics.size
+            let depth = (min(max(size * 0.036, 12), 16) / 2).rounded() * 2
+            ShelfFlow(items: brands, selection: $selected,
+                      faceSize: CGSize(width: size, height: size), depth: depth,
+                      landscape: landscape) { brand in
+                path.append(.brand(brand.id))
+            } front: { brand in
+                RenderedCovers.image(key: "brand/" + brand.id, size: CGSize(width: size, height: size)) {
+                    BrandCover(brand: brand, size: size)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(alignment: .topLeading) { header }
-                .overlay(alignment: .bottom) { caption.padding(.bottom, 4) }
+            } spine: { brand in
+                let sz = landscape ? CGSize(width: depth, height: size) : CGSize(width: size, height: depth)
+                return RenderedCovers.image(key: "brandspine/\(brand.id)/\(store.stock(of: brand))", size: sz) {
+                    SpineLabel(title: brand.cn, note: "\(brand.products.count) 款",
+                               tail: store.stock(of: brand) > 0 ? "存 \(store.stock(of: brand)) 片" : "",
+                               color: brand.bandColor, length: size, thickness: depth, vertical: landscape)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .topLeading) { header }
+            .overlay(alignment: .bottom) { caption.padding(.bottom, 4) }
             .background(Color.black.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
@@ -148,34 +146,33 @@ struct BrandView: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            // 单款也做成和品牌一样的方盒子，左右排
-            let size = ShelfMetrics.size
-            let depth = (min(max(size * 0.036, 12), 16) / 2).rounded() * 2
-            ShelfFlow(items: brand.products, selection: $selected,
-                      faceSize: CGSize(width: size, height: size), depth: depth,
-                      landscape: true) { m in
-                path.append(.mask(m.id))
-            } front: { m in
-                RenderedCovers.image(key: "maskbox/" + m.id, size: CGSize(width: size, height: size)) {
-                    MaskBoxCover(mask: m, brand: brand, size: size)
-                }
-            } spine: { m in
-                RenderedCovers.image(key: "maskspine/\(m.id)/\(store.record(m).stock)", size: CGSize(width: depth, height: size)) {
-                    SpineLabel(title: m.cn, note: m.effect,
-                               tail: store.record(m).stock > 0 ? "存 \(store.record(m).stock) 片" : "",
-                               color: brand.bandColor, length: size, thickness: depth, vertical: true)
-                }
+        // 单款也做成和品牌一样的方盒子，左右排。
+        // 不再套一层 GeometryReader：导航转场时它会先拿到不稳定尺寸，让封面瞬间上移。
+        let size = ShelfMetrics.size
+        let depth = (min(max(size * 0.036, 12), 16) / 2).rounded() * 2
+        ShelfFlow(items: brand.products, selection: $selected,
+                  faceSize: CGSize(width: size, height: size), depth: depth,
+                  landscape: true) { m in
+            path.append(.mask(m.id))
+        } front: { m in
+            RenderedCovers.image(key: "maskbox/" + m.id, size: CGSize(width: size, height: size)) {
+                MaskBoxCover(mask: m, brand: brand, size: size)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: .bottom) {
-                if let m = current {
-                    let r = store.record(m)
-                    CaptionPill(lead: m.effect.isEmpty ? "\(m.pieces) 片/盒" : m.effect, title: m.cn,
-                                trail: r.stock > 0 ? "库存 \(r.stock) 片" : "敷过 \(r.uses) 次")
-                        .padding(.bottom, 6)
-                    }
+        } spine: { m in
+            RenderedCovers.image(key: "maskspine/\(m.id)/\(store.record(m).stock)", size: CGSize(width: depth, height: size)) {
+                SpineLabel(title: m.cn, note: m.effect,
+                           tail: store.record(m).stock > 0 ? "存 \(store.record(m).stock) 片" : "",
+                           color: brand.bandColor, length: size, thickness: depth, vertical: true)
             }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .bottom) {
+            if let m = current {
+                let r = store.record(m)
+                CaptionPill(lead: m.effect.isEmpty ? "\(m.pieces) 片/盒" : m.effect, title: m.cn,
+                            trail: r.stock > 0 ? "库存 \(r.stock) 片" : "敷过 \(r.uses) 次")
+                    .padding(.bottom, 6)
+                }
         }
         .background(Color.black.ignoresSafeArea())
         // 系统导航栏会把这一层的可用高度压矮，封面中心就比外面那排低一截，
