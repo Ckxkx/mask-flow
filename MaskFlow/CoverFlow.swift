@@ -1,5 +1,7 @@
 import SwiftUI
 import UIKit
+import Combine
+import Observation
 import QuartzCore
 
 /// 滚轮的手感：像闹钟背后的拨轮，一格一格有阻尼。
@@ -129,6 +131,126 @@ final class Wheel: NSObject, ObservableObject {
     private func clamp(_ i: Int) -> Int { max(0, min(max(count - 1, 0), i)) }
 }
 
+// MARK: - 转屏守卫
+
+/// 转屏时系统给整棵视图加一段旋转动画，尺寸被逐帧插值。
+/// 投影矩阵跟着尺寸走，矩阵一变 Core Animation 就要在两个带透视的
+/// CATransform3D 之间插值——透视矩阵插出来是垃圾，封面被扯成斜条、文字翻转。
+///
+/// 这里在转屏期间把「舞台尺寸」冻住：矩阵一动不动，插值无从发生；
+/// 转屏结束再一次性切到新尺寸。
+@Observable
+final class RotationGate {
+    /// 转屏中：舞台尺寸用冻住的那组。视图只观察这一个属性。
+    private(set) var isRotating = false
+
+    /// 各视图当前生效的尺寸（稳定态）
+    @ObservationIgnored private var baseline: [String: CGSize] = [:]
+    /// 各视图最近一次上报的尺寸
+    @ObservationIgnored private var lastReported: [String: CGSize] = [:]
+    /// 转屏期间锁定的尺寸
+    @ObservationIgnored private var frozen: [String: CGSize] = [:]
+    /// UIKit 已经接管了这次转屏
+    @ObservationIgnored private var driven = false
+    /// 兜底：尺寸不再变化了就放行
+    @ObservationIgnored private var settle: DispatchWorkItem?
+
+    /// GeometryReader 上报实时尺寸
+    func report(_ key: String, _ size: CGSize) {
+        lastReported[key] = size
+        guard !driven else { return }
+        guard let b = baseline[key] else {
+            baseline[key] = size
+            return
+        }
+        guard b != size else { return }
+        // 尺寸开始变了：锁住变化前的那一组，等它稳住。
+        // 只锁第一次：后面每帧的插值尺寸都不许把冻结值带着跑。
+        if frozen[key] == nil { frozen[key] = b }
+        if !isRotating { isRotating = true }
+        scheduleSettle()
+    }
+
+    /// 转屏中返回冻住的那组，平时返回实时的那组
+    func stage(_ key: String, _ size: CGSize) -> CGSize {
+        guard isRotating else { return size }
+        return frozen[key] ?? size
+    }
+
+    /// UIKit 说要转屏了：把所有尺寸冻住
+    func begin() {
+        driven = true
+        isRotating = true
+        for (k, v) in baseline { frozen[k] = v }
+        settle?.cancel()
+        settle = nil
+    }
+
+    /// 转屏结束：一次性切到新尺寸。
+    /// 清掉上报记录，免得结束时那一下尺寸变化又被当成「又开始转了」。
+    func end() {
+        driven = false
+        settle?.cancel()
+        settle = nil
+        isRotating = false
+        frozen.removeAll()
+        for (k, v) in lastReported { baseline[k] = v }
+        lastReported.removeAll()
+    }
+
+    /// UIKit 没报转屏时的兜底：尺寸不再变化了就放行
+    private func scheduleSettle() {
+        settle?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.settle = nil
+            self.isRotating = false
+            self.frozen.removeAll()
+            for (k, v) in self.lastReported { self.baseline[k] = v }
+        }
+        settle = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: w)
+    }
+}
+
+/// 盯住转屏。UIKit 会把尺寸变化消息转发给子视图控制器，
+/// 这里在转屏开始时把尺寸冻住，结束时再放行。
+struct RotationAnimationGate: UIViewControllerRepresentable {
+    let gate: RotationGate
+
+    func makeUIViewController(context: Context) -> GateController {
+        GateController(gate: gate)
+    }
+    func updateUIViewController(_ controller: GateController, context: Context) {}
+
+    final class GateController: UIViewController {
+        private let gate: RotationGate
+
+        init(gate: RotationGate) {
+            self.gate = gate
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+            gate.begin()
+            super.viewWillTransition(to: size, with: coordinator)
+
+            var restored = false
+            let restore: () -> Void = { [weak self] in
+                guard !restored else { return }
+                restored = true
+                self?.gate.end()
+            }
+            coordinator.animate(alongsideTransition: nil) { _ in restore() }
+            // 转场被打断时兜底，别把尺寸一直冻着
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: restore)
+        }
+    }
+}
+
 // MARK: - 3D 唱片架（参考 lizhi.craigary.net / craigary/online-vinyl-player，MIT）
 //
 // 每张封面是一只有厚度的盒子：书脊对着你、封面朝中间斜过去；正中那只几乎只露书脊。
@@ -194,6 +316,9 @@ struct ShelfFlow<Item: Identifiable>: View where Item.ID: Hashable {
     var spine: (Item) -> UIImage?
 
     @StateObject private var wheel = Wheel()
+    @Environment(RotationGate.self) private var gate
+    /// 這個架子在轉屏守衛裡的識別碼
+    @State private var stageKey = UUID().uuidString
 
     private var mainSize: CGFloat { landscape ? faceSize.height : faceSize.width }
     private var slot: CGFloat { (mainSize * (landscape ? 0.39 : 0.4)).rounded() }
@@ -202,7 +327,11 @@ struct ShelfFlow<Item: Identifiable>: View where Item.ID: Hashable {
 
     var body: some View {
         GeometryReader { geo in
-            let W = geo.size.width, H = geo.size.height
+            // 轉屏時系統逐帧插值尺寸，投影矩陣跟着尺寸走，Core Animation
+            // 就在兩個帶透視的矩陣之間插值，封面被扯成斜條。轉屏期間用凍住的那組尺寸，
+            // 矩陣一動不動，插值無從發生。
+            let stage = gate.stage(stageKey, geo.size)
+            let W = stage.width, H = stage.height
             ZStack(alignment: .topLeading) {
                 Color.clear
                 ForEach(order(), id: \.self) { i in
@@ -211,6 +340,8 @@ struct ShelfFlow<Item: Identifiable>: View where Item.ID: Hashable {
                 }
             }
             .frame(width: W, height: H)
+            // 转屏时父级在做尺寸动画。不把这一层收成一组，投影矩阵会被线性插值，封面撕成一条
+            .geometryGroup()
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 4)
@@ -226,6 +357,8 @@ struct ShelfFlow<Item: Identifiable>: View where Item.ID: Hashable {
                     tap(at: v.location, W: W, H: H)
                 }
             )
+            .onAppear { gate.report(stageKey, geo.size) }
+            .onChange(of: geo.size) { _, new in gate.report(stageKey, new) }
         }
         .onAppear {
             let i = items.firstIndex { $0.id == selection } ?? 0
@@ -310,6 +443,8 @@ struct ShelfFlow<Item: Identifiable>: View where Item.ID: Hashable {
             }
         }
         .frame(width: 1, height: 1, alignment: .topLeading)
+        .geometryGroup()
+        .transaction { $0.disablesAnimations = true }
         .opacity(fade)
         .allowsHitTesting(false)
     }
@@ -411,5 +546,7 @@ struct StillBox: View {
             }
         }
         .frame(width: box, height: box, alignment: .topLeading)
+        .geometryGroup()
+        .transaction { $0.disablesAnimations = true }
     }
 }

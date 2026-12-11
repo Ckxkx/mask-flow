@@ -6,12 +6,15 @@ import UIKit
 @main
 struct MaskFlowApp: App {
     @State private var store = MaskStore()
+    @State private var gate = RotationGate()
 
     var body: some Scene {
         WindowGroup {
             ShelfView()
                 .environment(store)
+                .environment(gate)
                 .preferredColorScheme(.dark)
+                .background(RotationAnimationGate(gate: gate))
         }
     }
 }
@@ -137,6 +140,7 @@ struct BrandView: View {
     let brand: Brand
     @Binding var path: [Route]
     @Environment(MaskStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
     @State private var selected: String?
 
     private var current: Mask? {
@@ -174,10 +178,33 @@ struct BrandView: View {
             }
         }
         .background(Color.black.ignoresSafeArea())
-        .navigationTitle(brand.cn)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.black, for: .navigationBar)
+        // 系统导航栏会把这一层的可用高度压矮，封面中心就比外面那排低一截，
+        // 推进来时还会再抖一下。标题和返回自己叠上去，架子和外面用同一块区域。
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .overlay(alignment: .top) { brandTopBar }
         .onAppear { if selected == nil { selected = brand.heroMask?.id ?? brand.products.first?.id } }
+    }
+
+    private var brandTopBar: some View {
+        ZStack {
+            Text(brand.cn)
+                .font(.system(size: 17, weight: .semibold))
+            HStack {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: 36, height: 36)
+                        .background(.ultraThinMaterial, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("返回")
+                Spacer()
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
     }
 
     private func detailLine(_ m: Mask, _ r: MaskRecord) -> String {
@@ -195,18 +222,65 @@ struct BrandView: View {
 struct MaskDetailView: View {
     let mask: Mask
     @Environment(MaskStore.self) private var store
+    @Environment(RotationGate.self) private var gate
+    @Environment(\.dismiss) private var dismiss
+    @State private var stageKey = UUID().uuidString
 
     private var brand: Brand? { Catalog.brands.first { $0.id == mask.brandID } }
 
     var body: some View {
         let r = store.record(mask)
         GeometryReader { geo in
-            let landscape = geo.size.width > geo.size.height
-            let bs = min(ShelfMetrics.size * 1.1, landscape ? geo.size.height * 0.8 : geo.size.width * 0.7)
+            // 转屏时系统逐帧插值窗口尺寸，盒子的透视矩阵跟着尺寸走，
+            // Core Animation 只能在两个带透视的矩阵之间分解插值，封面会被扯成斜条。
+            // 转屏期间用冻住的那组尺寸，矩阵一动不动。
+            let stage = gate.stage(stageKey, geo.size)
+            let landscape = stage.width > stage.height
+            let bs = min(ShelfMetrics.size * 1.1, landscape ? stage.height * 0.8 : stage.width * 0.7)
             let dep = (min(max(bs * 0.036, 12), 16) / 2).rounded() * 2
-            let layout = landscape ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
-            layout {
-                StillBox(
+            // 不用 AnyLayout：横竖切换时它会把左右排插值成上下排，盒子被拉开
+            Group {
+                if landscape {
+                            HStack(spacing: 8) { detailBox(r, bs: bs, dep: dep, landscape: true); infoPanel(r, landscape: true) }
+                        } else {
+                            VStack(spacing: 4) { detailBox(r, bs: bs, dep: dep, landscape: false); infoPanel(r, landscape: false) }
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .onAppear { gate.report(stageKey, geo.size) }
+            .onChange(of: geo.size) { _, new in gate.report(stageKey, new) }
+        }
+        .background(Color.black.ignoresSafeArea())
+        // 三层页面都不用系统导航栏：占位一变，推进来时整页会重排、抖一下。
+        // 标题和返回自己叠上去，各层用的是同一块区域。
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .overlay(alignment: .top) { detailTopBar }
+    }
+
+    private var detailTopBar: some View {
+        ZStack {
+            Text(effectTitle)
+                .font(.system(size: 17, weight: .semibold))
+            HStack {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: 36, height: 36)
+                        .background(.ultraThinMaterial, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("返回")
+                Spacer()
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+    }
+
+    private func detailBox(_ r: MaskRecord, bs: CGFloat, dep: CGFloat, landscape: Bool) -> some View {
+        StillBox(
                     front: brand.map { b in
                         RenderedCovers.image(key: "maskbox/" + mask.id, size: CGSize(width: bs, height: bs)) {
                             MaskBoxCover(mask: mask, brand: b, size: bs)
@@ -221,19 +295,14 @@ struct MaskDetailView: View {
                     } ?? nil,
                     size: bs, depth: dep)
                     .shadow(color: (brand?.tint ?? .gray).opacity(0.35), radius: 28, y: 14)
-                    .padding(landscape ? .leading : .top, 16)
-                    .frame(maxHeight: landscape ? .infinity : nil)
-                infoPanel(r)
-            }
-            .frame(width: geo.size.width, height: geo.size.height)
-        }
-        .background(Color.black.ignoresSafeArea())
-        .navigationTitle(effectTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.black, for: .navigationBar)
+            // 竖屏时盒子在最上面，要给自绘的顶栏让出位置；
+            // 横屏时盒子在左边，返回键正好压在它上面，也得让开
+            .padding(.top, 48)
+            .padding(landscape ? .leading : .top, landscape ? 16 : 8)
+            .frame(maxHeight: landscape ? .infinity : nil)
     }
 
-    private func infoPanel(_ r: MaskRecord) -> some View {
+    private func infoPanel(_ r: MaskRecord, landscape: Bool) -> some View {
             ScrollView {
                 VStack(spacing: 18) {
                     VStack(spacing: 6) {
@@ -300,7 +369,9 @@ struct MaskDetailView: View {
                     }
                 }
                 .foregroundStyle(.white)
-                .padding(.vertical, 16)
+                // 横屏时信息面板在右边，自绘的顶栏正好压在上面，得让开
+                .padding(.top, landscape ? 48 : 16)
+                .padding(.bottom, 16)
             }
             .frame(maxWidth: .infinity)
     }
