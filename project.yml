@@ -23,8 +23,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ckxkx.MaskFlow
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: NO
-        INFOPLIST_KEY_UILaunchStoryboardFile: LaunchScreen
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_CFBundleDisplayName: Mask Flow
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UIRequiresFullScreen: YES
