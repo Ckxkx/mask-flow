@@ -238,24 +238,11 @@ struct RotationAnimationGate: UIViewControllerRepresentable {
             gate.begin()
             super.viewWillTransition(to: size, with: coordinator)
 
-            // 只冻结投影矩阵并不能阻止系统把整棵视图旋转、缩放。
-            // 转屏开始时先截一张静止画面盖住舞台，让 UIKit 均匀地旋转它；
-            // 转屏结束后再移除，直接显示按新方向排好的真实封面。
-            // 这样不会出现旧横向盒子被压成细条、再突然跳成竖向排列。
-            let host = view.window?.rootViewController?.view
-            let snapshot = host?.snapshotView(afterScreenUpdates: false)
-            if let snapshot {
-                snapshot.frame = host?.bounds ?? view.bounds
-                snapshot.isUserInteractionEnabled = true
-                host?.addSubview(snapshot)
-            }
-
             var restored = false
             let restore: () -> Void = { [weak self] in
                 guard !restored else { return }
                 restored = true
                 self?.gate.end()
-                snapshot?.removeFromSuperview()
             }
             coordinator.animate(alongsideTransition: nil) { _ in restore() }
             // 转场被打断时兜底，别把尺寸一直冻着

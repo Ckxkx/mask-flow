@@ -40,8 +40,9 @@ struct ShelfView: View {
     var body: some View {
         NavigationStack(path: $path) {
             GeometryReader { geo in
-                // 横屏左右排，竖屏上下排；转屏期间由静止快照覆盖，结束后直接切换。
-                let landscape = geo.size.width > geo.size.height
+                // 竖着拿也是左右排的唱片架（用户觉得横排顺手好看）
+                // 横竖屏用同一个尺寸：转屏时不用重画封面，只是挪位置，过渡更顺
+                let landscape = true
                 let size = ShelfMetrics.size
                 let depth = (min(max(size * 0.036, 12), 16) / 2).rounded() * 2
                 ShelfFlow(items: brands, selection: $selected,
@@ -148,13 +149,12 @@ struct BrandView: View {
 
     var body: some View {
         GeometryReader { geo in
-            // 单款也做成和品牌一样的方盒子，跟随方向排列。
-            let landscape = geo.size.width > geo.size.height
+            // 单款也做成和品牌一样的方盒子，左右排
             let size = ShelfMetrics.size
             let depth = (min(max(size * 0.036, 12), 16) / 2).rounded() * 2
             ShelfFlow(items: brand.products, selection: $selected,
                       faceSize: CGSize(width: size, height: size), depth: depth,
-                      landscape: landscape) { m in
+                      landscape: true) { m in
                 path.append(.mask(m.id))
             } front: { m in
                 RenderedCovers.image(key: "maskbox/" + m.id, size: CGSize(width: size, height: size)) {
@@ -690,7 +690,7 @@ struct MaskBoxCover: View {
     }
 }
 
-/// 唱片架上盒子的尺寸：占屏幕短边约 3/4，竖屏时封面宽度接近参考图。
+/// 唱片架上盒子的尺寸：按屏幕短边算，横竖屏一样大
 enum ShelfMetrics {
     static var size: CGFloat {
         let b = UIScreen.main.bounds
